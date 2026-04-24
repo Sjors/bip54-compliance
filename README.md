@@ -25,7 +25,8 @@ For every block in the requested range:
    [`mempool/mining-pools`](https://github.com/mempool/mining-pools)
    `pools-v2.json` (matched first by coinbase scriptSig tag, then by output
    address, then grouped into software buckets for known solo-mining stacks
-   such as `ckpool` and SRI/Stratum V2 reference implementations).
+   such as `ckpool`, coinbase signatures containing `SRI`, and generic
+   UUID-tagged solo stacks).
 
 The output is a per-pool table sorted by total scanned blocks.
 
@@ -87,13 +88,13 @@ and OGBTC, and grouping solo miners by software where useful:
 | --- | ---: | ---: | ---: |
 | MARA Pool | 1101 | 704 | 63.9 |
 | Foundry USA | 310 | 0 | 0.0 |
-| (unknown) | 158 | 37 | 23.4 |
-| SRI/SV2 solo | 90 | 0 | 0.0 |
+| (unknown) | 159 | 37 | 23.3 |
+| UUID-tagged solo | 90 | 0 | 0.0 |
 | OGBTC | 87 | 0 | 0.0 |
-| ckpool-solo | 76 | 1 | 1.3 |
+| ckpool-solo | 77 | 2 | 2.6 |
 | wiz | 52 | 0 | 0.0 |
 | SoloPool.com | 19 | 0 | 0.0 |
 | Minerium | 6 | 0 | 0.0 |
 | ViaBTC | 5 | 0 | 0.0 |
 | Public Pool | 1 | 0 | 0.0 |
-| *TOTAL* | *1905* | *742* | *39.0* |
+| *TOTAL* | *1907* | *743* | *39.0* |

@@ -104,10 +104,15 @@ pub fn load(
 /// as `(unknown)`.
 pub fn identify_software(coinbase_script_hex: &str) -> Option<&'static str> {
     let bytes = hex_decode(coinbase_script_hex).unwrap_or_default();
-    // Stratum V2 reference implementation tags blocks with the SV2 jobs-
-    // distribution channel UUID, e.g. `/c7bd7dba-19c3-4d1e-8572-348bb7dd0ad6`.
-    if contains_uuid(&bytes) {
+    // Treat any explicit `SRI` marker in the coinbase scriptSig as the
+    // Stratum V2 reference implementation bucket.
+    if find_subslice(&bytes, b"SRI").is_some() {
         return Some("SRI/SV2 solo");
+    }
+    // A generic UUID-shaped marker gets its own fallback bucket, distinct
+    // from explicit SRI-tagged coinbases.
+    if contains_uuid(&bytes) {
+        return Some("UUID-tagged solo");
     }
     // ckpool / ckpool-solo always embeds the literal `ckpool` string.
     if find_subslice(&bytes, b"ckpool").is_some() {
@@ -206,8 +211,32 @@ mod tests {
     }
 
     #[test]
-    fn software_aggregate_detects_sri_uuid() {
+    fn software_aggregate_detects_sri_pool_tag() {
+        let hex = ascii_hex("/Stratum V2 SRI Pool/");
+        assert_eq!(identify_software(&hex), Some("SRI/SV2 solo"));
+    }
+
+    #[test]
+    fn software_aggregate_detects_sri_miner_tag() {
+        let hex = ascii_hex("/Stratum V2 SRI Miner/");
+        assert_eq!(identify_software(&hex), Some("SRI/SV2 solo"));
+    }
+
+    #[test]
+    fn software_aggregate_detects_generic_sri_substring() {
+        let hex = ascii_hex("/foo SRI bar/");
+        assert_eq!(identify_software(&hex), Some("SRI/SV2 solo"));
+    }
+
+    #[test]
+    fn software_aggregate_detects_uuid_tagged_solo() {
         let hex = ascii_hex("/c7bd7dba-19c3-4d1e-8572-348bb7dd0ad6");
+        assert_eq!(identify_software(&hex), Some("UUID-tagged solo"));
+    }
+
+    #[test]
+    fn software_aggregate_prefers_sri_over_uuid() {
+        let hex = ascii_hex("/foo SRI bar/c7bd7dba-19c3-4d1e-8572-348bb7dd0ad6");
         assert_eq!(identify_software(&hex), Some("SRI/SV2 solo"));
     }
 

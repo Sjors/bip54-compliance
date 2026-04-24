@@ -69,7 +69,16 @@ fn main() -> Result<()> {
     );
 
     // Pool list.
-    let pool_index = pools::load(&args.pools_url, args.pools_file.as_deref())?;
+    let pools_extra = if args.pools_extra_file.is_empty() {
+        None
+    } else {
+        Some(std::path::PathBuf::from(&args.pools_extra_file))
+    };
+    let pool_index = pools::load(
+        &args.pools_url,
+        args.pools_file.as_deref(),
+        pools_extra.as_deref(),
+    )?;
     eprintln!("Loaded {} pools", pool_index.len());
 
     // Height range.

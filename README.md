@@ -24,7 +24,8 @@ For every block in the requested range:
 4. Attribute the block to a pool using
    [`mempool/mining-pools`](https://github.com/mempool/mining-pools)
    `pools-v2.json` (matched first by coinbase scriptSig tag, then by output
-   address).
+   address, then grouped into software buckets for known solo-mining stacks
+   such as `ckpool` and SRI/Stratum V2 reference implementations).
 
 The output is a per-pool table sorted by total scanned blocks.
 
@@ -75,24 +76,24 @@ Useful flags:
 | `--cookie-file PATH`      | network-specific | Used if user/pass not given. Mainnet defaults to the standard `.cookie` in the Bitcoin data dir; testnet4 defaults to `testnet4/.cookie`. |
 | `--pools-url URL`         | mempool/mining-pools master | `pools-v2.json` source. |
 | `--pools-file PATH`       | -           | Use a local `pools-v2.json` instead of fetching. |
+| `--pools-extra-file PATH` | `pools-extra.json` | Merge local pool definitions on top of the upstream list; set to `""` to disable. |
 
 ## Output
 
-```
-BIP54 coinbase compliance on testnet4
-Range: 2026-01-01 .. 2026-04-25 (UTC, end exclusive)
-Heights: 116340 ..= 132165  (skipped 13920 difficulty-1 blocks)
+Example output after overlaying pending upstream additions for MARA's SV2 tags
+and OGBTC, and grouping solo miners by software where useful:
 
-Pool                    blocks   compliant       %
---------------------------------------------------
-(unknown)                  947         573    60.5
-MARA Pool                  566         169    29.9
-Foundry USA                310           0     0.0
-wiz                         52           0     0.0
-SoloPool.com                19           0     0.0
-Minerium                     6           0     0.0
-ViaBTC                       5           0     0.0
-Public Pool                  1           0     0.0
---------------------------------------------------
-TOTAL                     1906         742    38.9
-```
+| Pool | blocks | compliant | % |
+| --- | ---: | ---: | ---: |
+| MARA Pool | 1101 | 704 | 63.9 |
+| Foundry USA | 310 | 0 | 0.0 |
+| (unknown) | 158 | 37 | 23.4 |
+| SRI/SV2 solo | 90 | 0 | 0.0 |
+| OGBTC | 87 | 0 | 0.0 |
+| ckpool-solo | 76 | 1 | 1.3 |
+| wiz | 52 | 0 | 0.0 |
+| SoloPool.com | 19 | 0 | 0.0 |
+| Minerium | 6 | 0 | 0.0 |
+| ViaBTC | 5 | 0 | 0.0 |
+| Public Pool | 1 | 0 | 0.0 |
+| *TOTAL* | *1905* | *742* | *39.0* |

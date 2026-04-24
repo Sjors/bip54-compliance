@@ -1,0 +1,18 @@
+[
+  {
+    "id": 10000,
+    "name": "MARA Pool",
+    "addresses": [],
+    "tags": ["mara_pool_sv2", "mara-pool-sv2", "mara_jdc_sv2"],
+    "link": "https://marapool.com",
+    "_comment": "Pending upstream PR: https://github.com/mempool/mining-pools/pull/<MARA-SV2>. Drop once merged."
+  },
+  {
+    "id": 10001,
+    "name": "OGBTC",
+    "addresses": [],
+    "tags": ["OGBTC"],
+    "link": "",
+    "_comment": "Pending upstream PR: https://github.com/mempool/mining-pools/pull/<OGBTC>. Drop once merged."
+  }
+]

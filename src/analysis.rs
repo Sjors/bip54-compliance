@@ -79,6 +79,7 @@ pub fn scan(
             pool_index
                 .identify_by_address(&out_addrs)
                 .map(|p| p.name.clone())
+                .or_else(|| crate::pools::identify_software(script_hex).map(String::from))
                 .unwrap_or_else(|| "(unknown)".to_string())
         };
 

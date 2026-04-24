@@ -57,6 +57,11 @@ pub struct Args {
     #[arg(long)]
     pub pools_file: Option<PathBuf>,
 
+    /// Extra pool definitions merged on top of the upstream list. Useful while
+    /// waiting for upstream PRs to be merged. Set to empty string to disable.
+    #[arg(long, default_value = "pools-extra.json")]
+    pub pools_extra_file: String,
+
     /// Show progress every N blocks.
     #[arg(long, default_value_t = 1000)]
     pub progress_every: u64,

@@ -60,8 +60,14 @@ impl PoolIndex {
     }
 }
 
-/// Load the pool list either from a local file or by HTTP GET.
-pub fn load(pools_url: &str, pools_file: Option<&Path>) -> Result<PoolIndex> {
+/// Load the pool list either from a local file or by HTTP GET, optionally
+/// merging in an extra file of pool entries (used to carry pending upstream
+/// PRs locally).
+pub fn load(
+    pools_url: &str,
+    pools_file: Option<&Path>,
+    pools_extra_file: Option<&Path>,
+) -> Result<PoolIndex> {
     let json = match pools_file {
         Some(p) => fs::read_to_string(p).with_context(|| format!("reading {}", p.display()))?,
         None => {
@@ -71,8 +77,73 @@ pub fn load(pools_url: &str, pools_file: Option<&Path>) -> Result<PoolIndex> {
                 .text()?
         }
     };
-    let pools: Vec<Pool> = serde_json::from_str(&json).context("parsing pools-v2.json")?;
+    let mut pools: Vec<Pool> = serde_json::from_str(&json).context("parsing pools-v2.json")?;
+    if let Some(extra) = pools_extra_file {
+        if extra.exists() {
+            let extra_json = fs::read_to_string(extra)
+                .with_context(|| format!("reading {}", extra.display()))?;
+            let extra_pools: Vec<Pool> = serde_json::from_str(&extra_json)
+                .with_context(|| format!("parsing {}", extra.display()))?;
+            eprintln!(
+                "Merging {} extra pool entries from {}",
+                extra_pools.len(),
+                extra.display()
+            );
+            // Prepend so extras are matched before upstream entries.
+            let mut merged = extra_pools;
+            merged.append(&mut pools);
+            pools = merged;
+        }
+    }
     Ok(PoolIndex::build(pools))
+}
+
+/// Best-effort detection of mining *software* (not pools) from the coinbase
+/// scriptSig. Used as a last-resort bucket so that the long tail of
+/// solo/test-pool blocks is grouped by the stack they run rather than left
+/// as `(unknown)`.
+pub fn identify_software(coinbase_script_hex: &str) -> Option<&'static str> {
+    let bytes = hex_decode(coinbase_script_hex).unwrap_or_default();
+    // Stratum V2 reference implementation tags blocks with the SV2 jobs-
+    // distribution channel UUID, e.g. `/c7bd7dba-19c3-4d1e-8572-348bb7dd0ad6`.
+    if contains_uuid(&bytes) {
+        return Some("SRI/SV2 solo");
+    }
+    // ckpool / ckpool-solo always embeds the literal `ckpool` string.
+    if find_subslice(&bytes, b"ckpool").is_some() {
+        return Some("ckpool-solo");
+    }
+    None
+}
+
+fn contains_uuid(bytes: &[u8]) -> bool {
+    // Match the canonical 8-4-4-4-12 lowercase-hex pattern anywhere in the
+    // scriptSig, without pulling in the regex crate.
+    const SHAPE: &[usize] = &[8, 4, 4, 4, 12];
+    if bytes.len() < 36 {
+        return false;
+    }
+    'outer: for start in 0..=bytes.len() - 36 {
+        let mut i = start;
+        for (g, &len) in SHAPE.iter().enumerate() {
+            for _ in 0..len {
+                let c = bytes[i];
+                let is_hex = c.is_ascii_digit() || (b'a'..=b'f').contains(&c);
+                if !is_hex {
+                    continue 'outer;
+                }
+                i += 1;
+            }
+            if g < SHAPE.len() - 1 {
+                if bytes[i] != b'-' {
+                    continue 'outer;
+                }
+                i += 1;
+            }
+        }
+        return true;
+    }
+    false
 }
 
 fn find_subslice(hay: &[u8], needle: &[u8]) -> Option<usize> {
@@ -94,7 +165,7 @@ fn hex_decode(s: &str) -> Result<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Pool, PoolIndex};
+    use super::{identify_software, Pool, PoolIndex};
 
     #[test]
     fn identifies_pool_by_tag_without_outputs() {
@@ -122,5 +193,27 @@ mod tests {
             .identify_by_address(&outputs)
             .expect("pool by address");
         assert_eq!(pool.name, "Solo CK");
+    }
+
+    fn ascii_hex(s: &str) -> String {
+        s.bytes().map(|b| format!("{b:02x}")).collect()
+    }
+
+    #[test]
+    fn software_aggregate_detects_ckpool() {
+        let hex = ascii_hex("padding ckpool /Foo Solo/");
+        assert_eq!(identify_software(&hex), Some("ckpool-solo"));
+    }
+
+    #[test]
+    fn software_aggregate_detects_sri_uuid() {
+        let hex = ascii_hex("/c7bd7dba-19c3-4d1e-8572-348bb7dd0ad6");
+        assert_eq!(identify_software(&hex), Some("SRI/SV2 solo"));
+    }
+
+    #[test]
+    fn software_aggregate_returns_none_for_unrelated() {
+        let hex = ascii_hex("/some random tag/");
+        assert_eq!(identify_software(&hex), None);
     }
 }
